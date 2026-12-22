@@ -31,12 +31,13 @@ install_profile() {
   /usr/libexec/PlistBuddy -c 'Print :Name' "$file.plist"
 }
 
+# the extension's is found by its id, as the app's would not fit it
 app_profile=$(install_profile "$APP_PROFILE_BASE64")
-extension_profile=$(install_profile "$EXTENSION_PROFILE_BASE64")
+install_profile "$EXTENSION_PROFILE_BASE64" > /dev/null
 
 dotnet publish app/src/VpnApp.Ios.Apple --configuration Release --framework "$framework" --runtime "$runtime" \
   -p:Version="$VERSION" -p:ArchiveOnBuild=true -p:AutomaticProvisioning=false -p:CodesignKey="$identity" \
-  -p:CodesignProvision="$app_profile" -p:VhExtensionCodesignProvision="$extension_profile"
+  -p:CodesignProvision="$app_profile"
 
 mkdir out
 find app/src/VpnApp.Ios.Apple/bin -name '*.ipa' -exec mv {} out/ \;
