@@ -3,10 +3,12 @@ description: What .NET builds an iPhone or Apple TV app with
 runs:
   using: composite
   steps:
-    # The very Xcode that .NET's workload asks for: it refuses any other, and names the one it wants. Both workloads are
-    # needed for either app, as the projects name both.
+    # Both workloads are needed for either app, as the projects name both. .NET takes only the very Xcode that its workload was
+    # made with, which its packs are named after, and the machine has several.
     - shell: bash
       run: |
         set -euo pipefail
-        sudo xcode-select --switch /Applications/Xcode_27.2.app
         dotnet workload install ios tvos
+        xcode=$(find "${DOTNET_ROOT:-$HOME/.dotnet}/packs" -maxdepth 1 -name 'Microsoft.iOS.Sdk.net*' | sed -E 's/.*_([0-9.]+)$/\1/' | sort -V | tail -n1)
+        echo "The workload wants Xcode $xcode."
+        sudo xcode-select --switch "/Applications/Xcode_$xcode.app"
