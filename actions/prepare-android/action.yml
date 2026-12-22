@@ -1,0 +1,15 @@
+name: Set Android up
+description: What .NET builds an Android app with
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with: { distribution: temurin, java-version: "17" }
+    # The newest command-line tools that the installer's own list has: the workload's default is past that list, which warns,
+    # and the build does not use them.
+    - shell: bash
+      run: |
+        set -euo pipefail
+        dotnet workload install android
+        dotnet build app/src/VpnApp.Android.Web -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=True \
+          -p:AndroidSdkPath="$ANDROID_HOME" -p:AndroidCommandLineToolsVersion=19.0

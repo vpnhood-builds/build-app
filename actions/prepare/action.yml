@@ -1,0 +1,27 @@
+name: Put the app together
+description: VpnHood's app template in the folder "app", with the calling repository's own values in it, and the .NET that builds it
+inputs:
+  server-access-key:
+    description: The key of the VPN that the app connects to
+    required: true
+  engine-url:
+    description: Where a VpnHood is that nuget.org doesn't have; empty for a released one
+    required: false
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with: { path: own }
+    # One commit: a change of the template reaches the apps once it was tried here.
+    - uses: actions/checkout@v7
+      with:
+        repository: vpnhood/VpnHood.App.Template
+        ref: fc58298f82039a50f8b75f8683d47cf36520440a
+        path: app
+    - uses: actions/setup-dotnet@v6
+      with: { dotnet-version: 11.0.x }
+    - shell: bash
+      env:
+        SERVER_ACCESS_KEY: ${{ inputs.server-access-key }}
+        ENGINE_URL: ${{ inputs.engine-url }}
+      run: bash "$GITHUB_ACTION_PATH/../../scripts/prepare.sh"

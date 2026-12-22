@@ -1,0 +1,12 @@
+name: Set Apple's tools up
+description: What .NET builds an iPhone or Apple TV app with
+runs:
+  using: composite
+  steps:
+    # The very Xcode that .NET's workload asks for: it refuses any other, and names the one it wants. Both workloads are
+    # needed for either app, as the projects name both.
+    - shell: bash
+      run: |
+        set -euo pipefail
+        sudo xcode-select --switch /Applications/Xcode_27.2.app
+        dotnet workload install ios tvos
