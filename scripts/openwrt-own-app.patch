@@ -1,0 +1,144 @@
+diff --git a/tools/openwrt/apk-hooks/after-install b/tools/openwrt/apk-hooks/after-install
+index 4a187c4..9657123 100644
+--- a/tools/openwrt/apk-hooks/after-install
++++ b/tools/openwrt/apk-hooks/after-install
+@@ -9,6 +9,13 @@ gateway=/usr/lib/@PACKAGE@/vpnhood-gateway
+ service=/etc/init.d/@ASSEMBLY@
+ resume=/var/run/@PACKAGE@-apk-resume # a service before-replace stopped: one that ran with no package, as a developer's
+ 
++# One package serves every ARM64 router (build-apk.sh), so apk does not tell another processor's apart. Here, as apk
++# installs a package whose hook refuses it before.
++if [ "$(uname -m)" != @MACHINE@ ]; then
++	echo 'Nothing was set up: this package is for @MACHINE@ routers, and this one is another. Remove it (apk del @PACKAGE@) and install the package for this router.' >&2
++	exit 1
++fi
++
+ # the updater's runs, which the Automatic Updates switch lets do their work or not
+ /opt/@PACKAGE@/vhupdate -schedule || echo 'Could not schedule the updates: run /opt/@PACKAGE@/vhupdate -schedule' >&2
+ 
+diff --git a/tools/openwrt/build-apk.sh b/tools/openwrt/build-apk.sh
+index 66e9567..7edb988 100644
+--- a/tools/openwrt/build-apk.sh
++++ b/tools/openwrt/build-apk.sh
+@@ -8,8 +8,10 @@ fail() {
+ 
+ # publish-info: the app's publish.json, which names its feed for vhupdate and the app's notice; with none, as in a
+ # local build, the package has no updates
++# app: any other gateway app built on VpnHood, by the names of its own: APP_ASSEMBLY, its executable, APP_COMMAND, its
++# command, APP_PACKAGE, its package, in small letters, and APP_NAME, the name people know it by
+ [ "$#" = 5 ] || [ "$#" = 6 ] ||
+-	fail 'Usage: build-apk.sh client|connect|server arch version publish-dir output-dir [publish-info]'
++	fail 'Usage: build-apk.sh client|connect|server|app arch version publish-dir output-dir [publish-info]'
+ product=$1
+ arch=$2
+ version=$3
+@@ -23,17 +25,29 @@ here=$(dirname "$(readlink -f "$0")")
+ # installs curl at its first need instead.
+ depends='bash ip-full kmod-tun libstdcpp6 libopenssl3 icu78 icu-full-data78'
+ case "$product" in
+-	client) assembly=VpnHoodClient; launcher=vhclient; conflict=vpnhood-connect ;;
+-	connect) assembly=VpnHoodConnect; launcher=vhconnect; conflict=vpnhood-client ;;
++	client) assembly=VpnHoodClient; launcher=vhclient; conflicts='!vpnhood-connect' ;;
++	connect) assembly=VpnHoodConnect; launcher=vhconnect; conflicts='!vpnhood-client' ;;
+ 	server) assembly=VpnHoodServer; launcher=vhserver ;;
++	app) assembly=$APP_ASSEMBLY; launcher=$APP_COMMAND; conflicts='!vpnhood-client !vpnhood-connect' ;;
+ 	*) fail "Unsupported product: $product" ;;
+ esac
+ package=vpnhood-$product
++description="VpnHood $product for OpenWrt"
++provides=''
++if [ "$product" = app ]; then
++	package=$APP_PACKAGE
++	description="$APP_NAME for OpenWrt"
++	provides='vpnhood-gateway=1' # apk installs one of those that name it with a version, and one gateway is all a router has
++fi
+ case "$arch" in
+ 	x86_64) machine=62; musl_arch=x86_64 ;;
+ 	aarch64_generic|aarch64_cortex-a53|aarch64_cortex-a72|aarch64_cortex-a76) machine=183; musl_arch=aarch64 ;;
++	# one package for every ARM64 router: apk takes it on any, and a hook sets nothing up on another one (after-install)
++	aarch64) machine=183; musl_arch=aarch64 ;;
+ 	*) fail "Unsupported OpenWrt architecture: $arch" ;;
+ esac
++package_arch=$arch
++[ "$arch" != aarch64 ] || package_arch=noarch
+ 
+ is_elf_for_machine() {
+ 	[ -f "$1" ] &&
+@@ -56,7 +70,7 @@ is_elf_for_machine "$publish/libmsquic.so.2" && grep -aqF "libc.musl-$musl_arch.
+ if [ "$product" != server ]; then
+ 	check_executable "$publish/${assembly}VpnHost"
+ 	[ -s "$publish/assets/web-root.zip" ] || fail 'The publish has no browser UI (assets/web-root.zip).'
+-	depends="$depends firewall4 !$conflict"
++	depends="$depends firewall4 $conflicts"
+ fi
+ 
+ stage=$(mktemp -d)
+@@ -77,9 +91,10 @@ if [ "$product" = server ]; then
+ else
+ 	cp -R -- "$here/root/." "$root/"
+ 	chmod 0755 "$app/${assembly}VpnHost"
+-	if [ "$product" = connect ]; then
++	# the tree is CLIENT's: another app's takes its own names
++	if [ "$product" != client ]; then
+ 		mv "$root/etc/init.d/VpnHoodClient" "$root/etc/init.d/$assembly"
+-		mv "$root/usr/sbin/vhclient" "$root/usr/sbin/vhconnect"
++		mv "$root/usr/sbin/vhclient" "$root/usr/sbin/$launcher"
+ 		mv "$root/usr/lib/vpnhood-client" "$root/usr/lib/$package"
+ 		mv "$root/opt/vpnhood-client/kill-switch-off" "$root/opt/vpnhood-client/vhupdate" \
+ 			"$root/opt/vpnhood-client/vhuninstall" "$root/opt/$package/"
+@@ -88,10 +103,15 @@ else
+ 			mv "$root/etc/hotplug.d/$event/90-vpnhood-client" "$root/etc/hotplug.d/$event/90-$package"
+ 		done
+ 		find "$root/etc" "$root/usr" -type f -exec sed -i \
+-			's/VpnHoodClient/VpnHoodConnect/g; s/vpnhood-client/vpnhood-connect/g; s/vhclient/vhconnect/g' {} +
+-		sed -i 's/vhclient/vhconnect/g' "$root/opt/$package/kill-switch-off"
+-		sed -i 's/VpnHoodClient/VpnHoodConnect/g; s/vpnhood-client/vpnhood-connect/g' \
++			"s/VpnHoodClient/$assembly/g; s/vpnhood-client/$package/g; s/vhclient/$launcher/g" {} +
++		sed -i "s/vhclient/$launcher/g" "$root/opt/$package/kill-switch-off"
++		sed -i "s/VpnHoodClient/$assembly/g; s/vpnhood-client/$package/g" \
+ 			"$root/opt/$package/vhupdate" "$root/opt/$package/vhuninstall"
++		# the app's adapter: a name longer than Linux takes is cut as the app cuts it (LinuxTunVpnAdapter.GetValidAdapterName)
++		if [ "${#assembly}" -gt 15 ]; then
++			adapter=$(printf %s "$assembly" | cut -c 1-10)-$(printf %s "$assembly" | sha256sum | cut -c 1-4)
++			sed -i "s/^tunnel=$assembly/tunnel=$adapter/" "$root/usr/lib/$package/vpnhood-gateway"
++		fi
+ 	fi
+ 	chmod 0755 "$root/opt/$package/kill-switch-off" \
+ 		"$root/usr/lib/$package/resolvconf" "$root/usr/lib/$package/vpnhood-gateway"
+@@ -105,7 +125,7 @@ find "$root/etc" "$root/usr" -type f -exec chmod 0755 {} +
+ 
+ for hook in before-replace after-replace before-remove after-install; do
+ 	sed -e "s/@ASSEMBLY@/$assembly/g" -e "s/@PACKAGE@/$package/g" -e "s/@LAUNCHER@/$launcher/g" \
+-		"$here/apk-hooks/$hook" > "$stage/$hook"
++		-e "s/@MACHINE@/$musl_arch/g" "$here/apk-hooks/$hook" > "$stage/$hook"
+ done
+ # a gateway's fresh install turns the gateway on (after-install); a server's waits to be started, as after an upgrade
+ install_hook=after-install
+@@ -113,8 +133,8 @@ install_hook=after-install
+ 
+ # OpenWrt 25.12 uses apk-tools 3.0.5. Its package format differs from Alpine's older APK v2.
+ apk mkpkg --compat 3.0.5 --files "$root" --output "$output/$assembly-openwrt-$arch.apk" \
+-	--info "name:$package" --info "version:$version" --info "arch:$arch" \
+-	--info "description:VpnHood $product for OpenWrt" --info "depends:$depends" \
++	--info "name:$package" --info "version:$version" --info "arch:$package_arch" \
++	--info "description:$description" --info "depends:$depends" ${provides:+--info "provides:$provides"} \
+ 	--script "pre-install:$stage/before-replace" --script "post-install:$stage/$install_hook" \
+ 	--script "pre-upgrade:$stage/before-replace" --script "post-upgrade:$stage/after-replace" \
+ 	--script "pre-deinstall:$stage/before-remove"
+diff --git a/tools/openwrt/root/usr/lib/vpnhood-client/vpnhood-gateway b/tools/openwrt/root/usr/lib/vpnhood-client/vpnhood-gateway
+index dfc1dff..82f0b18 100644
+--- a/tools/openwrt/root/usr/lib/vpnhood-client/vpnhood-gateway
++++ b/tools/openwrt/root/usr/lib/vpnhood-client/vpnhood-gateway
+@@ -356,9 +356,9 @@ case "$1" in
+ 				disarm
+ 				;;
+ 			recover)
+-				# the shared firewall sections, DNS file and kill switch belong to a gateway that is installed, CLIENT's or
+-				# CONNECT's, whichever this copy came from, and one whose helper has lost its mode is installed still
+-				for installed in /usr/lib/vpnhood-*/vpnhood-gateway; do
++				# the shared firewall sections, DNS file and kill switch belong to a gateway that is installed, whichever app's,
++				# whichever this copy came from, and one whose helper has lost its mode is installed still
++				for installed in /usr/lib/*/vpnhood-gateway; do
+ 					[ ! -e "$installed" ] || fail "A VpnHood gateway is installed ($installed): turn it off with its own gateway off command instead."
+ 				done
+ 				check_pending_changes

@@ -1,0 +1,167 @@
+diff --git a/pub/lib/vh-installer/linux/install-client.sh b/pub/lib/vh-installer/linux/install-client.sh
+index 83aac0e..1d70692 100644
+--- a/pub/lib/vh-installer/linux/install-client.sh
++++ b/pub/lib/vh-installer/linux/install-client.sh
+@@ -12,6 +12,8 @@
+ #   /etc/systemd/system/<name>.service           the root service, headless
+ #   /etc/systemd/system/<name>Updater.service    the updater, vhupdate, run by its timer
+ #   /etc/systemd/system/<name>Updater.timer      at boot and every 12 hours, while updates are on
++#                                (neither, nor vhupdate and publish.json, for an app with no update feed, as one
++#                                its maker hands out by hand: its releaseUrl is empty)
+ #   /usr/share/applications/<name>.desktop       the window, in the app grid
+ #   /etc/xdg/autostart/<name>.desktop            the tray, at every sign-in
+ #   /usr/share/icons/hicolor/256x256/apps/<name>.png   its icon, and its smaller pictures at their sizes
+@@ -51,15 +53,23 @@ quiet="";
+ withDesktop="";
+ 
+ function show_help() {
+-	echo "Usage: $assemblyName-linux.sh [options]";
+-	echo "  -q                    no questions: what is not given keeps the install's choices,";
+-	echo "                        and a new install starts at boot and updates itself";
++	if [ -n "$releaseUrl" ]; then
++		echo "Usage: $assemblyName-linux.sh [options]";
++		echo "  -q                    no questions: what is not given keeps the install's choices,";
++		echo "                        and a new install starts at boot and updates itself";
++	else
++		echo "Usage: sudo bash <this file> [options]";
++		echo "  -q                    no questions: what is not given keeps the install's choices,";
++		echo "                        and a new install starts at boot";
++	fi
+ 	echo "  -noautostart          do not start the VPN service at boot";
+-	echo "  -noautoupdate         do not update the app by itself";
+-	echo "  -autoupdate           update it by itself again, after -noautoupdate";
++	if [ -n "$releaseUrl" ]; then
++		echo "  -noautoupdate         do not update the app by itself";
++		echo "  -autoupdate           update it by itself again, after -noautoupdate";
++	fi
+ 	echo "  -desktop, -nodesktop  the menu entry and the window's libraries, or not (found by default)";
+ 	echo "  -h, -help             this";
+-	echo "Options take one dash or two: -noautoupdate or --noautoupdate.";
++	echo "Options take one dash or two: -noautostart or --noautostart.";
+ }
+ 
+ # Read arguments. Every option an earlier release took still works: the updaters of installed apps
+@@ -166,9 +176,11 @@ case "$machineCpu" in
+ esac
+ if [ "$machineCpu" != "$packageCpu" ]; then
+ 	echo "This installer is for $packageCpu, and this machine is $machineCpu, so nothing was installed.";
+-	echo "Download the $machineCpu one: $releaseUrl/$assemblyName-linux-$machineCpu.sh";
+-	echo "Or run this command, which picks it for you:";
+-	echo "  sudo bash -c 'u=$releaseUrl/$assemblyName-linux.sh; if command -v curl >/dev/null; then s=\$(curl -fsSL \$u); else s=\$(wget -qO- \$u); fi || { echo \"Could not download \$u\" >&2; exit 1; }; bash -c \"\$s\" vpnhood-install $*'";
++	if [ -n "$releaseUrl" ]; then
++		echo "Download the $machineCpu one: $releaseUrl/$assemblyName-linux-$machineCpu.sh";
++		echo "Or run this command, which picks it for you:";
++		echo "  sudo bash -c 'u=$releaseUrl/$assemblyName-linux.sh; if command -v curl >/dev/null; then s=\$(curl -fsSL \$u); else s=\$(wget -qO- \$u); fi || { echo \"Could not download \$u\" >&2; exit 1; }; bash -c \"\$s\" vpnhood-install $*'";
++	fi
+ 	exit 1;
+ fi
+ 
+@@ -191,8 +203,12 @@ fi
+ if [ "$(id -u)" != "0" ]; then
+ 	# Not $0, which names nothing to run again: "vpnhood-install" under the website's command and the any-CPU script,
+ 	# /dev/fd/63 under bash <(...). Nor sudo bash <(...): sudo closes the descriptor that /dev/fd/63 is.
+-	echo "This installer must run as root. Try:";
+-	echo "  sudo bash -c 'u=$releaseUrl/$assemblyName-linux.sh; if command -v curl >/dev/null; then s=\$(curl -fsSL \$u); else s=\$(wget -qO- \$u); fi || { echo \"Could not download \$u\" >&2; exit 1; }; bash -c \"\$s\" vpnhood-install $*'";
++	if [ -n "$releaseUrl" ]; then
++		echo "This installer must run as root. Try:";
++		echo "  sudo bash -c 'u=$releaseUrl/$assemblyName-linux.sh; if command -v curl >/dev/null; then s=\$(curl -fsSL \$u); else s=\$(wget -qO- \$u); fi || { echo \"Could not download \$u\" >&2; exit 1; }; bash -c \"\$s\" vpnhood-install $*'";
++	else
++		echo "This installer must run as root: run it again with sudo.";
++	fi
+ 	exit 1;
+ fi
+ 
+@@ -228,7 +244,7 @@ fi
+ # new install starts at boot and updates itself. The boot is asked unless -q, with that as the answer
+ # Enter gives; updating never is, as on Windows: -noautoupdate alone turns it off, -autoupdate on again.
+ function unit_choice() {
+-	if [ ! -f "$destinationPath/publish.json" ] || systemctl is-enabled --quiet "$1" 2>/dev/null; then
++	if [ ! -f "$destinationPath/$launcher" ] || systemctl is-enabled --quiet "$1" 2>/dev/null; then
+ 		echo "y";
+ 	else
+ 		echo "n";
+@@ -353,7 +369,7 @@ function install_wget() {
+ 		pacman -S --noconfirm --needed wget;
+ 	fi
+ }
+-if ! command -v wget >/dev/null 2>&1; then
++if { [ "$packageFile" = "" ] || [ -n "$releaseUrl" ]; } && ! command -v wget >/dev/null 2>&1; then
+ 	echo "Installing wget, which $productName's installer and updater need...";
+ 	install_wget;
+ 	if ! command -v wget >/dev/null 2>&1; then
+@@ -504,7 +520,7 @@ function on_resolved() {
+ 	[ "$(readlink -f /etc/resolv.conf)" = /run/systemd/resolve/stub-resolv.conf ];
+ }
+ function resolved_left_off() {
+-	{ [ ! -f "$destinationPath/publish.json" ] || [ "$quiet" != "y" ]; } &&
++	{ [ ! -f "$destinationPath/$launcher" ] || [ "$quiet" != "y" ]; } &&
+ 		! resolvconf --version 2>/dev/null | grep -q openresolv &&
+ 		! systemctl is-active --quiet systemd-resolved &&
+ 		[[ "$(systemctl is-enabled systemd-resolved 2>/dev/null)" != masked* ]];
+@@ -582,11 +598,13 @@ function replace_file() {
+ 		exit 1;
+ 	fi
+ }
+-replace_file "$infoDir/vhupdate" "$destinationPath/$updaterName" 755;
++if [ -n "$releaseUrl" ]; then
++	replace_file "$infoDir/vhupdate" "$destinationPath/$updaterName" 755;
++	replace_file "$infoDir/publish.json" "$destinationPath/publish.json" 644;
++fi
+ replace_file "$infoDir/vhuninstall" "$destinationPath/$uninstallerName" 755;
+ replace_file "$infoDir/kill-switch-off" "$destinationPath/kill-switch-off" 755;
+ replace_file "$infoDir/$launcher" "$destinationPath/$launcher" 755;
+-replace_file "$infoDir/publish.json" "$destinationPath/publish.json" 644;
+ # a package made on Windows carries no exec bit: the binary, and the VPN host it starts at each connect
+ chmod +x "$binDir/$assemblyName" "$binDir/$vpnHostName";
+ 
+@@ -669,6 +687,7 @@ echo "$service" > "/etc/systemd/system/$assemblyName.service";
+ # restarted itself every 12 hours and was enabled for the boot: disabled before it is replaced, and stopped unless
+ # this script runs inside it, so neither its boot entry nor a restart it is waiting for is left.
+ # network-online: at boot the first check would otherwise run before there is a route, fail, and wait 12 hours.
++if [ -n "$releaseUrl" ]; then
+ echo "Writing the $assemblyName updater...";
+ updaterUnitFile="/etc/systemd/system/${assemblyName}Updater.service";
+ if [ -f "$updaterUnitFile" ] && ! grep -qx "Type=oneshot" "$updaterUnitFile"; then
+@@ -701,6 +720,7 @@ RandomizedDelaySec=10min
+ WantedBy=timers.target
+ ";
+ echo "$updaterTimer" > "/etc/systemd/system/${assemblyName}Updater.timer";
++fi # an app with an update feed
+ 
+ systemctl daemon-reload;
+ 
+@@ -713,7 +733,9 @@ fi
+ # Its own choice, apart from the boot's, which is the timer's. The updater's run is never stopped from here: inside
+ # it, this script would stop with it; outside, the timer's next run takes the unit file and the vhupdate written
+ # here anyway.
+-if [ "$autoupdate" = "y" ]; then
++if [ -z "$releaseUrl" ]; then
++	:;
++elif [ "$autoupdate" = "y" ]; then
+ 	systemctl enable --now "${assemblyName}Updater.timer";
+ else
+ 	systemctl disable --now "${assemblyName}Updater.timer" >/dev/null 2>&1;
+@@ -798,7 +820,7 @@ Exec=pkexec \"$destinationPath/$uninstallerName\"";
+ 	desktopEntry="[Desktop Entry]
+ Type=Application
+ Name=$productName
+-Comment=Undetectable VPN
++${releaseUrl:+Comment=Undetectable VPN}
+ Exec=/usr/local/bin/$launcher ui
+ $iconLine
+ Terminal=false
+diff --git a/pub/lib/vh-installer/linux/uninstall.sh b/pub/lib/vh-installer/linux/uninstall.sh
+index 105ea17..1ca7455 100644
+--- a/pub/lib/vh-installer/linux/uninstall.sh
++++ b/pub/lib/vh-installer/linux/uninstall.sh
+@@ -54,8 +54,8 @@ if command -v flock >/dev/null 2>&1; then
+ 	fi
+ fi
+ 
+-# Nothing is deleted but an install's folder, which has its publish.json
+-if [ "$destinationPath" = "/" ] || [ ! -f "$destinationPath/publish.json" ]; then
++# Nothing is deleted but an install's folder, which has its launcher
++if [ "$destinationPath" = "/" ] || [ ! -f "$destinationPath/$launcher" ]; then
+ 	echo "Not an install of $productName: $destinationPath";
+ 	exit 1;
+ fi

@@ -31,6 +31,8 @@ Each target of `targets` is a job, and gives one file as an artifact of the targ
 | `app-store` | an `.ipa` for the iPhone and iPad | `APPLE_DISTRIBUTION_CERT_BASE64`, `APPLE_DISTRIBUTION_CERT_PASSWORD`, `IOS_PROVISION_APP_BASE64`, `IOS_PROVISION_EXT_BASE64` |
 | `apple-tv` | an `.ipa` for the Apple TV | the same certificate, `TVOS_PROVISION_APP_BASE64`, `TVOS_PROVISION_EXT_BASE64` |
 | `windows` | a setup (`.exe`) | none |
+| `linux` | an installer with the app in it (`.run`), for 64-bit Intel and AMD | none |
+| `openwrt` | a `.zip` with a package for each kind of OpenWrt router, and how to install it | none |
 
 Every target takes `SERVER_ACCESS_KEY`, the key of the VPN that the app connects to. A keystore is a PKCS #12 file whose key is
 called `app`. `ENGINE_URL`, where it is set, leads to an archive with a VpnHood that is not released yet: its packages, and
