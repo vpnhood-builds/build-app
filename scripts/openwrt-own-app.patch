@@ -17,7 +17,7 @@ index 4a187c4..9657123 100644
  /opt/@PACKAGE@/vhupdate -schedule || echo 'Could not schedule the updates: run /opt/@PACKAGE@/vhupdate -schedule' >&2
  
 diff --git a/tools/openwrt/build-apk.sh b/tools/openwrt/build-apk.sh
-index 66e9567..7edb988 100644
+index 66e9567..e072a65 100644
 --- a/tools/openwrt/build-apk.sh
 +++ b/tools/openwrt/build-apk.sh
 @@ -8,8 +8,10 @@ fail() {
@@ -41,15 +41,15 @@ index 66e9567..7edb988 100644
 +	client) assembly=VpnHoodClient; launcher=vhclient; conflicts='!vpnhood-connect' ;;
 +	connect) assembly=VpnHoodConnect; launcher=vhconnect; conflicts='!vpnhood-client' ;;
  	server) assembly=VpnHoodServer; launcher=vhserver ;;
-+	app) assembly=$APP_ASSEMBLY; launcher=$APP_COMMAND; conflicts='!vpnhood-client !vpnhood-connect' ;;
++	app) assembly=${APP_ASSEMBLY:?}; launcher=${APP_COMMAND:?}; conflicts='!vpnhood-client !vpnhood-connect' ;;
  	*) fail "Unsupported product: $product" ;;
  esac
  package=vpnhood-$product
 +description="VpnHood $product for OpenWrt"
 +provides=''
 +if [ "$product" = app ]; then
-+	package=$APP_PACKAGE
-+	description="$APP_NAME for OpenWrt"
++	package=${APP_PACKAGE:?}
++	description="${APP_NAME:?} for OpenWrt"
 +	provides='vpnhood-gateway=1' # apk installs one of those that name it with a version, and one gateway is all a router has
 +fi
  case "$arch" in

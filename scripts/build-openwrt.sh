@@ -5,7 +5,12 @@ set -euo pipefail
 project=app/src/VpnApp.Linux.Web
 folder="$RUNNER_TEMP/openwrt"
 
-# the app's own names, as its build knows them; a package's name has small letters alone
+for cpu in x64 arm64; do
+  dotnet publish "$project" --configuration Release --runtime "linux-musl-$cpu" --self-contained -p:Version="$VERSION" --output "$folder/$cpu"
+done
+
+# The app's own names, as its build knows them once its packages are there, which give the command's. A package's name has small
+# letters alone.
 property() { dotnet msbuild "$project" -nologo -p:Configuration=Release -getProperty:"$1"; }
 export APP_ASSEMBLY APP_COMMAND APP_NAME APP_PACKAGE
 APP_ASSEMBLY=$(property AssemblyName)
@@ -17,16 +22,15 @@ APP_PACKAGE=${APP_ASSEMBLY,,}
 git -C installer apply "$PWD/build/scripts/openwrt-own-app.patch"
 
 mkdir -p "$folder/files" out
-build() {
+pack() {
   local cpu=$1 arch=$2
-  dotnet publish "$project" --configuration Release --runtime "linux-musl-$cpu" --self-contained -p:Version="$VERSION" --output "$folder/$cpu"
   # Alpine's apk makes OpenWrt's packages, as root, whose the files are on the router
   docker run --rm --network none --env APP_ASSEMBLY --env APP_COMMAND --env APP_NAME --env APP_PACKAGE \
     --volume "$PWD/installer/tools/openwrt:/tools:ro" --volume "$folder/$cpu:/publish:ro" --volume "$folder/files:/output" \
     alpine:3.24 sh /tools/build-apk.sh app "$arch" "$VERSION-r0" /publish /output
 }
-build x64 x86_64
-build arm64 aarch64
+pack x64 x86_64
+pack arm64 aarch64
 
 page=$(<build/scripts/openwrt-readme.txt)
 for key in APP_ASSEMBLY APP_COMMAND APP_NAME APP_PACKAGE; do page=${page//"@$key@"/"${!key}"}; done
