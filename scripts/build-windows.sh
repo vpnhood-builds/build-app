@@ -14,13 +14,14 @@ dotnet publish "$project" "${settings[@]}" --runtime win-x64 --self-contained -p
 property() { dotnet msbuild "$project" -nologo -p:Configuration=Release -p:EnableWindowsTargeting=true -getProperty:"$1"; }
 name=$(property AssemblyName)
 
-# An app handed out by its owner's website names no update feed: it hears of a new version there alone.
-jq --null-input --arg version "$VERSION" '{ Version: $version }' > "$folder/publish.json"
+# An app that its owner's website hands out has no update feed, so its setup brings no updater and no task for one. VpnHood's setup
+# script takes that once a release has it; until then by this patch.
+git -C installer apply "$PWD/build/scripts/setup-without-updater.patch"
 
 mkdir out
 # the script by its whole path: it finds its other files beside it, which NSIS can't on Linux by a relative one
 makensis -V2 -WX "-DPRODUCT_NAME=$(property Product)" "-DINSTANCE_NAME=$name" "-DCOMMAND_NAME=$(property VhAppCommandName)" \
-  "-DUPDATER_NAME=$(property VhAppUpdaterName)" "-DVERSION=$VERSION" "-DVERSION4=$VERSION.0" \
+  "-DVERSION=$VERSION" "-DVERSION4=$VERSION.0" \
   "-DCOMPANY=$(property Company)" "-DCOPYRIGHT=$(property Copyright)" "-DICON=$PWD/app/app/icons/app.ico" \
-  "-DSOURCE_DIR=$folder/app" "-DLAUNCHERS_DIR=$folder/launchers" "-DPUBLISH_INFO_FILE=$folder/publish.json" \
+  "-DSOURCE_DIR=$folder/app" "-DLAUNCHERS_DIR=$folder/launchers" \
   "-DOUTPUT_FILE=$PWD/out/$name-setup.exe" "$PWD/installer/pub/lib/vh-installer/win/install-client.nsi"
