@@ -12,13 +12,15 @@ folder="$RUNNER_TEMP/windows"
 dotnet publish "$project" "${settings[@]}" --runtime win-x64 --self-contained -p:VhRootLaunchersDir="$folder/launchers" --output "$folder/app"
 
 # The app's own names, as its build knows them. Of the ones that people chose, a sign is left out that NSIS would read as its own, and
-# from the app's, which names its shortcuts too, one that no file of Windows can have.
+# from the app's, which names its shortcuts too, one that no file of Windows can have. An apostrophe is written as print has it, as the
+# plain one ends some of the setup's texts.
 property() { dotnet msbuild "$project" -nologo -p:Configuration=Release -p:EnableWindowsTargeting=true -getProperty:"$1"; }
 name=$(property AssemblyName)
 command=$(property VhAppCommandName)
 product=$(property Product | tr -d '"$`\\/:*?<>|')
 company=$(property Company | tr -d '"$`')
 copyright=$(property Copyright | tr -d '"$`')
+product=${product//\'/’} company=${company//\'/’} copyright=${copyright//\'/’}
 options=()
 
 # An install looks for its updates where this file says, by VpnHood's own updater. An app with no updates of its own gets neither.
