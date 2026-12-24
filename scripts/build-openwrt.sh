@@ -31,11 +31,11 @@ pack() {
       '{ Version: $version, UpdateInfoUrl: $feed, UpdateCode: "1" }' > "$folder/info/$arch.json"
     info=("/info/$arch.json")
   fi
-  # Alpine's apk makes OpenWrt's packages, as root, whose the files are on the router
+  # Alpine's apk makes OpenWrt's packages, as root, whose the files are on the router: always this one of Alpine 3.24
   docker run --rm --network none --env APP_ASSEMBLY --env APP_COMMAND --env APP_NAME --env APP_PACKAGE \
     --volume "$PWD/installer/tools/openwrt:/tools:ro" --volume "$folder/$cpu:/publish:ro" --volume "$folder/info:/info:ro" \
     --volume "$folder/files:/output" \
-    alpine:3.24 sh /tools/build-apk.sh app "$arch" "$VERSION-r0" /publish /output "${info[@]}"
+    alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf sh /tools/build-apk.sh app "$arch" "$VERSION-r0" /publish /output "${info[@]}"
 }
 pack x64 x86_64
 pack arm64 aarch64

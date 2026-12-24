@@ -22,6 +22,8 @@ def is_unsigned(path):
 
 
 for argument in map(Path, sys.argv[1:]):
+    if not argument.exists():
+        sys.exit(f"{argument} is not there.")
     for path in sorted(argument.rglob("*")) if argument.is_dir() else [argument]:
         if path.is_file() and (path.suffix.lower() in PROGRAMS or not argument.is_dir()) and is_unsigned(path):
             print(path)

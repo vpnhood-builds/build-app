@@ -5,8 +5,10 @@ set -euo pipefail
 [ -n "${SIGNING_CLIENT_SECRET:-}" ] || exit 0
 here=$(dirname "$(readlink -f "$0")")
 
-mapfile -t files < <(python3 "$here/unsigned-programs.py" "$@")
-[ ${#files[@]} -gt 0 ] || exit 0
+# in a step of its own: a failure of it ends the build here, and is not taken for a list with nothing in it
+unsigned=$(python3 "$here/unsigned-programs.py" "$@")
+[ -n "$unsigned" ] || exit 0
+mapfile -t files <<< "$unsigned"
 
 jsign="$RUNNER_TEMP/jsign-7.7.jar"
 if [ ! -f "$jsign" ]; then
@@ -20,3 +22,7 @@ fi
 export AZURE_TENANT_ID=$SIGNING_TENANT_ID AZURE_CLIENT_ID=$SIGNING_CLIENT_ID AZURE_CLIENT_SECRET=$SIGNING_CLIENT_SECRET
 java -jar "$jsign" --storetype TRUSTEDSIGNING --keystore "$SIGNING_ENDPOINT" --alias "$SIGNING_ACCOUNT/$SIGNING_PROFILE" \
   --alg SHA-256 --tsmode RFC3161 --tsaurl http://timestamp.acs.microsoft.com/ "${files[@]}"
+
+# its owner is told that the file is signed
+unsigned=$(python3 "$here/unsigned-programs.py" "$@")
+[ -z "$unsigned" ] || { echo "Still not signed: $unsigned" >&2; exit 1; }

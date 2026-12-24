@@ -27,7 +27,7 @@ updater=''
 info="$folder/$version/publish_info"
 mkdir "$info"
 declare -A values=(
-  [assemblyName]=$name [productName]=$product [launcherName]=$command [vpnHostName]=$vpn_host [uninstallerName]=$uninstaller
+  [assemblyName]=$name [productName]=${product:-$name} [launcherName]=$command [vpnHostName]=$vpn_host [uninstallerName]=$uninstaller
   [versionTag]=$version [cpu]=x64 [companyName]='' [releaseUrl]='' [packageUrl]='' [updaterName]=$updater
 )
 fill() {
