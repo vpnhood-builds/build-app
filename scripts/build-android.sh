@@ -7,6 +7,12 @@ keystore="$RUNNER_TEMP/keystore.p12"
 trap 'rm -f "$keystore"' EXIT
 base64 --decode <<<"$KEYSTORE_BASE64" > "$keystore"
 
+# The text by which Google knows that the app is its owner's: it looks for it in a package that the app's own key signed.
+if [ -f app/app/adi-registration.properties ]; then
+  mkdir -p "app/src/$project/Assets"
+  cp app/app/adi-registration.properties "app/src/$project/Assets/"
+fi
+
 # the passwords are named and not given: a command line stands in the log
 dotnet publish "app/src/$project" --configuration Release --output published \
   -p:Version="$VERSION" -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$keystore" -p:AndroidSigningKeyAlias=app \

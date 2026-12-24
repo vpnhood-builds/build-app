@@ -21,19 +21,29 @@ APP_PACKAGE=${APP_ASSEMBLY,,}
 # VpnHood's package tool knows VpnHood's own apps; until a release takes any app's names, by this patch
 git -C installer apply "$PWD/build/scripts/openwrt-own-app.patch"
 
-mkdir -p "$folder/files" out
+updates=$(property BuilderUpdateFolderUrl)
+mkdir -p "$folder/files" "$folder/info" out
 pack() {
-  local cpu=$1 arch=$2
+  local cpu=$1 arch=$2 info=()
+  # a router looks for its updates where this file says
+  if [ -n "$updates" ]; then
+    jq --null-input --arg version "$VERSION" --arg feed "${updates}openwrt-$arch.json" \
+      '{ Version: $version, UpdateInfoUrl: $feed, UpdateCode: "1" }' > "$folder/info/$arch.json"
+    info=("/info/$arch.json")
+  fi
   # Alpine's apk makes OpenWrt's packages, as root, whose the files are on the router
   docker run --rm --network none --env APP_ASSEMBLY --env APP_COMMAND --env APP_NAME --env APP_PACKAGE \
-    --volume "$PWD/installer/tools/openwrt:/tools:ro" --volume "$folder/$cpu:/publish:ro" --volume "$folder/files:/output" \
-    alpine:3.24 sh /tools/build-apk.sh app "$arch" "$VERSION-r0" /publish /output
+    --volume "$PWD/installer/tools/openwrt:/tools:ro" --volume "$folder/$cpu:/publish:ro" --volume "$folder/info:/info:ro" \
+    --volume "$folder/files:/output" \
+    alpine:3.24 sh /tools/build-apk.sh app "$arch" "$VERSION-r0" /publish /output "${info[@]}"
 }
 pack x64 x86_64
 pack arm64 aarch64
 
+APP_UPDATES='Install the new package the same way. The settings stay.'
+[ -z "$updates" ] || APP_UPDATES="The router looks for a new version each night and installs it by itself. By hand: $APP_UPDATES"
 page=$(<build/scripts/openwrt-readme.txt)
-for key in APP_ASSEMBLY APP_COMMAND APP_NAME APP_PACKAGE; do page=${page//"@$key@"/"${!key}"}; done
+for key in APP_ASSEMBLY APP_COMMAND APP_NAME APP_PACKAGE APP_UPDATES; do page=${page//"@$key@"/"${!key}"}; done
 printf '%s\n' "$page" > "$folder/files/README.txt"
 
 # the packages are compressed already

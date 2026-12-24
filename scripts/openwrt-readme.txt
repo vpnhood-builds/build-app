@@ -32,7 +32,7 @@ Install it
 
 Update it
 
-  Install the new package the same way. The settings stay.
+  @APP_UPDATES@
 
 
 Turn it off and on

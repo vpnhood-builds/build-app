@@ -16,16 +16,19 @@ product=$(property Product | tr -d '"$`\\%')
 vpn_host=$(property VhAppVpnHostName)
 uninstaller=$(property VhAppUninstallerName)
 
-# An app that its owner's website hands out has no update feed, so its install brings no updater. VpnHood's scripts take that once a
-# release has it; until then by this patch.
-git -C installer apply "$PWD/build/scripts/linux-without-updater.patch"
+# VpnHood's installer is made for VpnHood's own apps, whose releases have addresses that it names. Until a release takes any other
+# app, by this patch: with no address the app is one file that its owner hands out, and with no updater it has no updates of its own.
+git -C installer apply "$PWD/build/scripts/linux-own-app.patch"
+updates=$(property BuilderUpdateFolderUrl)
+updater=''
+[ -z "$updates" ] || updater=$(property VhAppUpdaterName)
 
 # VpnHood's scripts, with the app's names in them
 info="$folder/$version/publish_info"
 mkdir "$info"
 declare -A values=(
   [assemblyName]=$name [productName]=$product [launcherName]=$command [vpnHostName]=$vpn_host [uninstallerName]=$uninstaller
-  [versionTag]=$version [cpu]=x64 [companyName]='' [releaseUrl]='' [packageUrl]='' [updaterName]=''
+  [versionTag]=$version [cpu]=x64 [companyName]='' [releaseUrl]='' [packageUrl]='' [updaterName]=$updater
 )
 fill() {
   local text key
@@ -36,12 +39,18 @@ fill() {
 fill install-client.sh install.sh
 fill uninstall.sh vhuninstall
 fill kill-switch-off.sh kill-switch-off
+if [ -n "$updates" ]; then
+  # an install looks for its updates where this file says
+  fill updater.sh vhupdate
+  jq --null-input --arg version "$VERSION" --arg feed "${updates}linux.json" --arg exe "bin/$version/$name" \
+    '{ Version: $version, UpdateInfoUrl: $feed, UpdateCode: "1", ExeFile: $exe }' > "$info/publish.json"
+fi
 if grep -rnE '\$\([a-zA-Z]+Param\)' "$info"; then
   echo "::error::A script of VpnHood asks for a value that this build doesn't give."
   exit 1
 fi
 
-# VpnHood's own launcher reads what it starts from the update feed's file, which this install has none of
+# VpnHood's own launcher reads what it starts from the update feed's file, which an app with no updates has none of
 cat > "$info/$command" <<LAUNCHER
 #!/bin/bash
 export VH_LAUNCHER_NAME="\$(basename "\$0")"

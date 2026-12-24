@@ -108,11 +108,18 @@ jobs:
         with: { repository: "${{ job.workflow_repository }}", ref: "${{ job.workflow_sha }}", path: build }
       - uses: ./build/actions/prepare
         with: { server-access-key: "${{ secrets.SERVER_ACCESS_KEY }}", engine-url: "${{ secrets.ENGINE_URL }}" }
-      # the setup's script, of the VpnHood that the template is made with
+      # the setup's script, of a VpnHood that the template goes with
       - uses: actions/checkout@v7
-        with: { repository: vpnhood/VpnHood, ref: b71fc3470b1db6222f5aa89cee67ba11868ea794, path: installer, sparse-checkout: pub/lib/vh-installer }
+        with: { repository: vpnhood/VpnHood, ref: 8d1e1bbd4c8f62b7baa725e5d19d1970cd705305, path: installer, sparse-checkout: pub/lib/vh-installer }
       - name: Build the app and its setup
         run: bash build/scripts/build-windows.sh
+        env:
+          SIGNING_ENDPOINT: ${{ secrets.SIGNING_ENDPOINT }}
+          SIGNING_ACCOUNT: ${{ secrets.SIGNING_ACCOUNT }}
+          SIGNING_PROFILE: ${{ secrets.SIGNING_PROFILE }}
+          SIGNING_TENANT_ID: ${{ secrets.SIGNING_TENANT_ID }}
+          SIGNING_CLIENT_ID: ${{ secrets.SIGNING_CLIENT_ID }}
+          SIGNING_CLIENT_SECRET: ${{ secrets.SIGNING_CLIENT_SECRET }}
       - uses: actions/upload-artifact@v7
         with: { name: windows, path: out/*, if-no-files-found: error, retention-days: 1, compression-level: 0 }
 
@@ -125,9 +132,9 @@ jobs:
         with: { repository: "${{ job.workflow_repository }}", ref: "${{ job.workflow_sha }}", path: build }
       - uses: ./build/actions/prepare
         with: { server-access-key: "${{ secrets.SERVER_ACCESS_KEY }}", engine-url: "${{ secrets.ENGINE_URL }}" }
-      # the installer's scripts, of the VpnHood that the template is made with
+      # the installer's scripts, of a VpnHood that the template goes with
       - uses: actions/checkout@v7
-        with: { repository: vpnhood/VpnHood, ref: b71fc3470b1db6222f5aa89cee67ba11868ea794, path: installer, sparse-checkout: pub/lib/vh-installer }
+        with: { repository: vpnhood/VpnHood, ref: 8d1e1bbd4c8f62b7baa725e5d19d1970cd705305, path: installer, sparse-checkout: pub/lib/vh-installer }
       - name: Build the app and its installer
         run: bash build/scripts/build-linux.sh
       - uses: actions/upload-artifact@v7
@@ -142,9 +149,9 @@ jobs:
         with: { repository: "${{ job.workflow_repository }}", ref: "${{ job.workflow_sha }}", path: build }
       - uses: ./build/actions/prepare
         with: { server-access-key: "${{ secrets.SERVER_ACCESS_KEY }}", engine-url: "${{ secrets.ENGINE_URL }}" }
-      # the packages' files, of the VpnHood that the template is made with
+      # the packages' files, of a VpnHood that the template goes with
       - uses: actions/checkout@v7
-        with: { repository: vpnhood/VpnHood, ref: b71fc3470b1db6222f5aa89cee67ba11868ea794, path: installer, sparse-checkout: tools/openwrt }
+        with: { repository: vpnhood/VpnHood, ref: 8d1e1bbd4c8f62b7baa725e5d19d1970cd705305, path: installer, sparse-checkout: tools/openwrt }
       - name: Build the app and its packages
         run: bash build/scripts/build-openwrt.sh
       - uses: actions/upload-artifact@v7

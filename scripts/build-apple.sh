@@ -35,6 +35,10 @@ install_profile() {
 app_profile=$(install_profile "$APP_PROFILE_BASE64")
 install_profile "$EXTENSION_PROFILE_BASE64" > /dev/null
 
+# The template's list of what the app collects is of an app with accounts and purchases, and Apple compares it with what the app's
+# owner answers.
+cp build/scripts/apple-privacy.xcprivacy app/src/VpnApp.Ios.Apple/PrivacyInfo.xcprivacy
+
 dotnet publish app/src/VpnApp.Ios.Apple --configuration Release --framework "$framework" --runtime "$runtime" \
   -p:Version="$VERSION" -p:ArchiveOnBuild=true -p:AutomaticProvisioning=false -p:CodesignKey="$identity" \
   -p:CodesignProvision="$app_profile"
