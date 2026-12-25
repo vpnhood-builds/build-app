@@ -9,5 +9,5 @@ if [ -n "$ENGINE_URL" ]; then
   curl --fail --silent --show-error --location --retry 5 --output engine.zip "$ENGINE_URL"
   unzip -q engine.zip -d app/.packages
   rm engine.zip
-  git -C app apply --whitespace=nowarn .packages/template.patch
+  if [ -f app/.packages/template.patch ]; then git -C app apply --whitespace=nowarn .packages/template.patch; fi
 fi

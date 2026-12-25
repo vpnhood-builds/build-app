@@ -16,7 +16,7 @@ runs:
     - uses: actions/checkout@v7
       with:
         repository: vpnhood/VpnHood.App.Template
-        ref: fc58298f82039a50f8b75f8683d47cf36520440a
+        ref: bdb546a458dc2bb127cfc0681ce6da65762ae76f
         path: app
     - uses: actions/setup-dotnet@v6
       with: { dotnet-version: 11.0.x }

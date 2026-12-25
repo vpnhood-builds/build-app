@@ -37,8 +37,8 @@ Each target of `targets` is a job, and gives one file as an artifact of the targ
 | `openwrt` | a `.zip` with a package for each kind of OpenWrt router, and how to install it | none |
 
 Every target takes `SERVER_ACCESS_KEY`, the key of the VPN that the app connects to. A keystore is a PKCS #12 file whose key is
-called `app`. `ENGINE_URL`, where it is set, leads to an archive with what a build needs beside nuget.org and the template:
-`template.patch`, which it puts on the template, and the packages of a VpnHood that is not released.
+called `app`. `ENGINE_URL`, where it is set, leads to an archive with a VpnHood that is not released yet: its packages, and
+`template.patch` where the template needs a change for it.
 
 With `BuilderUpdateFolderUrl` the installs of the web builds update themselves, by VpnHood's own updaters: each reads a feed in that
 folder, `windows.json`, `linux.json`, `openwrt-x86_64.json` or `openwrt-aarch64.json`. The Windows app is signed, every program of it and
