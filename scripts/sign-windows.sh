@@ -6,7 +6,7 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 
 # in a step of its own: a failure of it ends the build here, and is not taken for a list with nothing in it
-unsigned=$(python3 "$here/unsigned-programs.py" "$@")
+unsigned=$(python3 "$here/windows-programs.py" unsigned "$@")
 [ -n "$unsigned" ] || exit 0
 mapfile -t files <<< "$unsigned"
 
@@ -24,5 +24,5 @@ java -jar "$jsign" --storetype TRUSTEDSIGNING --keystore "$SIGNING_ENDPOINT" --a
   --alg SHA-256 --tsmode RFC3161 --tsaurl http://timestamp.acs.microsoft.com/ "${files[@]}"
 
 # its owner is told that the file is signed
-unsigned=$(python3 "$here/unsigned-programs.py" "$@")
+unsigned=$(python3 "$here/windows-programs.py" unsigned "$@")
 [ -z "$unsigned" ] || { echo "Still not signed: $unsigned" >&2; exit 1; }

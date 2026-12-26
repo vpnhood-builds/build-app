@@ -41,8 +41,10 @@ called `app`. `ENGINE_URL`, where it is set, leads to an archive with a VpnHood 
 `template.patch` where the template needs a change for it.
 
 With `BuilderUpdateFolderUrl` the installs of the web builds update themselves, by VpnHood's own updaters: each reads a feed in that
-folder, `windows.json`, `linux.json`, `openwrt-x86_64.json` or `openwrt-aarch64.json`. The Windows app is signed, every program of it and
-its setup, by [Jsign](https://ebourg.github.io/jsign/) with the app's owner's own account at Azure Artifact Signing.
+folder, `windows.json`, `linux.json`, `openwrt-x86_64.json` or `openwrt-aarch64.json`. The Windows app is signed by
+[Jsign](https://ebourg.github.io/jsign/) with the app's owner's own account at Azure Artifact Signing: its own programs, its uninstaller and
+its setup. The libraries that every app has are not signed again: VpnHood's come signed in its packages, and those of others are taken, signed,
+from the release of VpnHood! CLIENT on the same VpnHood (`scripts/take-signed-libraries.sh`).
 
 The template and VpnHood's installer are taken at the versions that `actions/prepare` and the workflow name. Raise them here, try an
 app, and every app has them.

@@ -6,7 +6,7 @@ project=app/src/VpnApp.Windows.Web
 settings=(--configuration Release -p:EnableWindowsTargeting=true -p:Version="$VERSION")
 
 sudo apt-get update -qq
-sudo apt-get install -y -qq nsis > /dev/null
+sudo apt-get install -y -qq nsis p7zip-full > /dev/null
 
 folder="$RUNNER_TEMP/windows"
 dotnet publish "$project" "${settings[@]}" --runtime win-x64 --self-contained -p:VhRootLaunchersDir="$folder/launchers" --output "$folder/app"
@@ -31,8 +31,9 @@ if [ -n "$updates" ]; then
   options+=("-DPUBLISH_INFO_FILE=$folder/publish.json" "-DUPDATER_NAME=$(property VhAppUpdaterName)")
 fi
 
-# Every program of the app is signed, and not its setup alone: Windows may ask each of them whose it is. The uninstaller is inside the
-# setup, so it is signed as that is packed.
+# Every program of the app has a signature, and not its setup alone: Windows may ask each of them whose it is. What is the same in every app
+# has one already, so only what is this app's own is signed here. The uninstaller is inside the setup, so it is signed as that is packed.
+[ -z "$SIGNING_CLIENT_SECRET" ] || bash build/scripts/take-signed-libraries.sh "$folder/app" "$(property VpnHoodVersion)"
 bash build/scripts/sign-windows.sh "$folder/app" "$folder/launchers"
 [ -z "$SIGNING_CLIENT_SECRET" ] || options+=("-DSIGN_SCRIPT=$PWD/build/scripts/sign-windows.ps1")
 
