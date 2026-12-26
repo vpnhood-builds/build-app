@@ -123,6 +123,22 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: windows, path: out/*, if-no-files-found: error, retention-days: 1, compression-level: 0 }
 
+  # On Windows, whose SDK alone has the tools that pack an app for the Microsoft Store.
+  microsoft-store:
+    if: contains(fromJSON(inputs.targets), 'microsoft-store')
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { repository: "${{ job.workflow_repository }}", ref: "${{ job.workflow_sha }}", path: build }
+      - uses: ./build/actions/prepare
+        with: { server-access-key: "${{ secrets.SERVER_ACCESS_KEY }}", engine-url: "${{ secrets.ENGINE_URL }}" }
+      - name: Build the app and its package
+        shell: bash
+        run: bash build/scripts/build-microsoft-store.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: microsoft-store, path: out/*, if-no-files-found: error, retention-days: 1, compression-level: 0 }
+
   linux:
     if: contains(fromJSON(inputs.targets), 'linux')
     runs-on: ubuntu-latest

@@ -9,7 +9,8 @@ An app's repository has:
 - `app/`: its name and ids, its settings, its icons and its look, in place of the same files of
   [VpnHood's app template](https://github.com/vpnhood/VpnHood.App.Template). Beside them, for this build alone: in `app.props`
   `BuilderUpdateFolderUrl`, where the app's installs look for their updates, and `adi-registration.properties`, the text by which
-  Google knows whose Android app it is. Each may be missing.
+  Google knows whose Android app it is. Each may be missing. An app for the Microsoft Store has in `app.props` what Partner Center gave it,
+  `VhAppMsixIdentityName`, `VhAppMsixPublisher` and `VhAppMsixPublisherDisplayName`, as the template's README says.
 - `.github/workflows/build.yml`: the call, of one commit: a change here reaches an app once VpnHood! BUILDER names it.
 
   ```yaml
@@ -33,6 +34,7 @@ Each target of `targets` is a job, and gives one file as an artifact of the targ
 | `app-store` | an `.ipa` for the iPhone and iPad | `APPLE_DISTRIBUTION_CERT_BASE64`, `APPLE_DISTRIBUTION_CERT_PASSWORD`, `IOS_PROVISION_APP_BASE64`, `IOS_PROVISION_EXT_BASE64` |
 | `apple-tv` | an `.ipa` for the Apple TV | the same certificate, `TVOS_PROVISION_APP_BASE64`, `TVOS_PROVISION_EXT_BASE64` |
 | `windows` | a setup (`.exe`) | none, or `SIGNING_ENDPOINT`, `SIGNING_ACCOUNT`, `SIGNING_PROFILE`, `SIGNING_TENANT_ID`, `SIGNING_CLIENT_ID`, `SIGNING_CLIENT_SECRET` |
+| `microsoft-store` | an `.msix` for Windows 11 on 64-bit Intel and AMD, unsigned: Partner Center signs it | none |
 | `linux` | an installer with the app in it (`.run`), for 64-bit Intel and AMD | none |
 | `openwrt` | a `.zip` with a package for each kind of OpenWrt router, and how to install it | none |
 
